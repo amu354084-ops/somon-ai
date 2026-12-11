@@ -1,0 +1,12 @@
+{
+  "name": "somon-ai-superapp",
+  "version": "3.9.1",
+  "private": true,
+  "description": "SOMON AI SUPERAPP — национальная AI-экосистема для Таджикистана (11 AI-агентов, офлайн-ИИ на своей базе знаний + Gemini).",
+  "scripts": {
+    "build:css": "npx --yes tailwindcss@3.4.17 -c tools/tailwind.config.js -i tools/tailwind.input.css -o assets/css/tailwind.css --minify",
+    "start": "npx --yes http-server -p 8080 -c-1 .",
+    "test": "node tools/selftest.js",
+    "version:set": "node tools/set-version.js"
+  }
+}
