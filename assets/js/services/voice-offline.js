@@ -18,19 +18,39 @@
     });
   }
 
-  /** Проверяет, какие офлайн-модели установлены (один HEAD-запрос на язык). */
+  // На хостинге (GitHub Pages) модель лежит частями по ~3 МБ: models/parts/<lang>.json + .partNN
+  var PARTS = { "ru-RU": BASE + "models/parts/ru.json", "en-US": BASE + "models/parts/en.json" };
+  var source = {};                // lang -> "whole" | "parts"
+
+  /** Проверяет, какие офлайн-модели установлены: целый архив или его части. */
   function probe() {
     if (!served() || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return Promise.resolve(availability);
+    var head = function (url) { return fetch(url, { method: "HEAD" }).then(function (r) { return r.ok; }, function () { return false; }); };
     return Promise.all(Object.keys(MODELS).map(function (lang) {
-      return fetch(MODELS[lang], { method: "HEAD" }).then(function (r) { availability[lang] = r.ok; }, function () { availability[lang] = false; });
+      return head(MODELS[lang]).then(function (ok) {
+        if (ok) { source[lang] = "whole"; return true; }
+        return head(PARTS[lang]).then(function (ok2) { if (ok2) source[lang] = "parts"; return ok2; });
+      }).then(function (ok) { availability[lang] = ok; });
     })).then(function () { return availability; });
+  }
+
+  /** Собирает модель из частей в один Blob и отдаёт его адрес для Vosk. */
+  async function modelUrl(lang) {
+    if (source[lang] !== "parts") return MODELS[lang];
+    var man = await (await fetch(PARTS[lang])).json(), dir = PARTS[lang].replace(/[^/]+$/, ""), chunks = [];
+    for (var i = 0; i < man.parts.length; i++) {
+      var r = await fetch(dir + man.parts[i]);
+      if (!r.ok) throw new Error("vosk-model-part");
+      chunks.push(await r.blob());
+    }
+    return URL.createObjectURL(new Blob(chunks, { type: "application/gzip" }));
   }
 
   function supports(lang) { return !!availability[lang]; }
 
   function getModel(lang) {
     if (!models[lang]) {
-      models[lang] = loadScript(BASE + "vosk.js").then(function () { return Vosk.createModel(MODELS[lang]); });
+      models[lang] = loadScript(BASE + "vosk.js").then(function () { return modelUrl(lang).then(function (url) { return Vosk.createModel(url); }); });
       models[lang].catch(function () { delete models[lang]; });
     }
     return models[lang];

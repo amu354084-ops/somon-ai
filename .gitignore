@@ -2,3 +2,5 @@ _backup/
 .claude/
 node_modules/
 *.log
+# целые модели не выкладываются: на хостинге они лежат частями (models/parts)
+assets/vendor/vosk/models/*.tar.gz
