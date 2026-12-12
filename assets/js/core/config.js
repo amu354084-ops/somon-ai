@@ -5,7 +5,7 @@ window.Somon = window.Somon || {};
 
 Somon.config = Object.freeze({
   appName: "SOMON AI SUPERAPP",
-  version: "3.9.2",
+  version: "3.9.3",
   apiBase: "https://generativelanguage.googleapis.com/v1beta",
   defaultModel: "gemini-3.5-flash-lite",
   models: [

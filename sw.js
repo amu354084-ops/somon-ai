@@ -1,6 +1,6 @@
 /* Service Worker: приложение открывается и работает в демо-режиме даже без интернета.
  * Запросы к Gemini API никогда не кэшируются. */
-const CACHE = "somon-v3.9.2";
+const CACHE = "somon-v3.9.3";
 const ASSETS = [
   "./", "index.html", "manifest.webmanifest",
   "assets/css/tailwind.css", "assets/css/app.css", "assets/css/theme-dark.css",
@@ -13,7 +13,7 @@ const ASSETS = [
   "assets/js/data/agents.js", "assets/js/core/state.js",
   "assets/js/local/nlp.js", "assets/js/local/engine.js", "assets/js/local/kb/topics.js", "assets/js/local/kb/topics-math.js",
   "assets/js/local/kb/topics-science.js", "assets/js/local/kb/topics-life.js", "assets/js/local/kb/topics-human.js", "assets/js/local/kb/topics-more-1.js", "assets/js/local/kb/topics-more-2.js", "assets/js/local/kb/topics-more-3.js", "assets/js/local/kb/topics-more-4.js", "assets/js/local/kb/topics-more-5.js", "assets/js/local/kb/qa-science.js", "assets/js/local/kb/qa-human.js", "assets/js/local/kb/qa-more.js", "assets/js/local/kb/vocab.js",
-  "assets/js/local/kb/facts.js", "assets/js/local/kb/facts-more.js", "assets/js/local/kb/culture.js",
+  "assets/js/local/kb/facts.js", "assets/js/local/kb/facts-more.js", "assets/js/local/kb/facts-gaps.js", "assets/js/local/kb/culture.js",
   "assets/js/local/kb/lexicon.js", "assets/js/local/kb/people.js", "assets/js/local/kb/people-more.js", "assets/js/local/kb/grammar.js",
   "assets/js/local/kb/lexicon-more.js", "assets/js/local/kb/qa-extra.js", "assets/js/local/kb/qa-extra-2.js", "assets/js/local/agents/education.js", "assets/js/local/kb/books.js", "assets/js/local/kb/chem.js", "assets/js/local/agents/chemistry.js", "assets/js/local/agents/life.js",
   "assets/js/local/kb/recipes-more.js", "assets/js/local/search.js", "assets/js/local/kb/dialog.js", "assets/js/local/assistant.js", "assets/js/local/kb/eval.js",
