@@ -111,14 +111,30 @@
   Somon.localAI.searchInvalidate = invalidate;
 
   /* ===================== Donish AI — энциклопедия ===================== */
+  /** «7 умножить на 8», «корень из 144», «9 в квадрате», «2 в степени 10» → выражение с числами. */
+  function words2math(t) {
+    var n = "(\\d+(?:[.,]\\d+)?)", val = function (x) { return parseFloat(String(x).replace(",", ".")); };
+    var out = t.toLowerCase()
+      .replace(new RegExp("(?:квадратный\\s+)?корень\\s+(?:квадратный\\s+)?(?:из\\s+)?" + n + "|√\\s*" + n + "|решаи\\s+квадратии\\s+" + n + "|решаи\\s+" + n, "g"), function (m, a, b2, c2, d2) {
+        var v = Math.sqrt(val(a || b2 || c2 || d2)); return String(Math.round(v * 1e9) / 1e9); })
+      .replace(new RegExp(n + "\\s*(?:в\\s+квадрате|²|дар\\s+квадрат)", "g"), function (m, a) { return String(Math.pow(val(a), 2)); })
+      .replace(new RegExp(n + "\\s*(?:в\\s+кубе|³|дар\\s+куб)", "g"), function (m, a) { return String(Math.pow(val(a), 3)); })
+      .replace(new RegExp(n + "\\s*(?:в\\s+степени|\\^|\\*\\*|дар\\s+дараҷаи)\\s*" + n, "g"), function (m, a, b2) { var e = val(b2); return e > 64 ? m : String(Math.pow(val(a), e)); })
+      .replace(/\s*(?:умножить на|умноженное на|помножить на|зарб дар|зарб)\s*/g, " * ")
+      .replace(/\s*(?:разделить на|делить на|делённое на|деленное на|тақсим ба|тақсим)\s*/g, " / ")
+      .replace(/\s*(?:плюс|прибавить|ҷамъ)\s*/g, " + ").replace(/\s*(?:минус|отнять|тарҳ)\s*/g, " - ");
+    return out;
+  }
+
   function calc(c) {
-    var M = Somon.localAI.math, t = c.text.trim().replace(/^(посчитай|вычисли|реши|ҳисоб кун|ҳал кун)\s*:?\s*/i, "");
+    var M = Somon.localAI.math, shown = c.text.trim().replace(/[?!]+$/, ""), t = words2math(c.text.trim().replace(/^(посчитай|вычисли|реши|ҳисоб кун|ҳал кун|сколько будет|чему равно|чему равен)\s*:?\s*/i, "").replace(/[?!]+$/, ""));
+    if (t == null) return null;
     if (!M || !/^[\d\sxх+\-−*/×·÷:().,=^]+$/i.test(t) || !/\d/.test(t)) return null;
     var tr = c.tr, fmt = function (v) { return String(Math.round(v * 1e6) / 1e6).replace(".", ","); };
     if (t.indexOf("=") === -1) {
       var e = M.parseLinear(t);
       if (!e || e.a) return null;
-      return { text: "### " + tr("Вычисление", "Ҳисоб") + "\n`" + t + "` = **" + fmt(e.b) + "**", sources: [tr("Встроенный вычислитель", "Ҳисобкунаки дарунсохт")] };
+      return { text: "### " + tr("Вычисление", "Ҳисоб") + "\n`" + (shown !== t && !/^[\d\s+\-*/().,^]+$/.test(shown) ? shown + "` → `" + t : t) + "` = **" + fmt(e.b) + "**", sources: [tr("Встроенный вычислитель", "Ҳисобкунаки дарунсохт")] };
     }
     var sides = t.split("=");
     if (sides.length !== 2) return null;

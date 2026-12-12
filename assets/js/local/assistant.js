@@ -15,7 +15,7 @@
   var SYN_GROUPS = [
     "высочайший высший самый высокий высота вершина пик точка", "известный знаменитый прославился знаменит известен славу", "дорожать подорожание рост цен цены",
     "вредный вред вредит вреден опасный опасен", "живёт обитает водится живут обитают", "придумал изобрёл создал открыл разработал основал",
-    "столица главный город пойтахт", "праздновать отмечать праздник отмечают празднуют ҷашн", "космонавт космос кайҳон кайҳоннавард",
+    "столица главный город пойтахт", "температура градус ҳарорат дараҷа", "качает перекачивает гонит нагнетает", "праздновать отмечать праздник отмечают празднуют ҷашн", "космонавт космос кайҳон кайҳоннавард",
     "ребёнок ребенок дети кӯдак", "учитель педагог омӯзгор муаллим", "земля планета замин", "война битва сражение ҷанг",
     "считать вычислить посчитать ҳисоб", "большой крупный огромный калон", "маленький мелкий небольшой хурд", "быстрый скорость быстро тез",
     "умер скончался смерть вафот", "идёт идет происходит протекает проходит мегузарад", "родился рождение родом таваллуд зодгоҳ", "написал автор сочинил навиштааст муаллиф", "питание еда пища ғизо хӯрок"
@@ -113,7 +113,14 @@
     var df = {}, docsN = 0;
     pairs.concat(passages).forEach(function (d) { docsN++; d.stems.forEach(function (s) { df[s] = (df[s] || 0) + 1; }); });
     (KB.facts || []).forEach(function (f) { docsN++; stemsOf(f[0].join(" ") + " " + f[1]).forEach(function (s) { df[s] = (df[s] || 0) + 1; }); });
-    IDX = { pairs: pairs, passages: passages, df: df, n: docsN };
+    // остальные разделы базы (пословицы, термины, рецепты, словарь) не влияют на вес слов, но слова в них «известны»
+    var extra = {}, mark = function (t) { stemsOf(t).forEach(function (s) { extra[s] = true; }); };
+    (KB.proverbs || []).forEach(function (p) { mark(p[0].join(" ") + " " + p[1] + " " + p[3] + " пословица поговорка зарбулмасал"); });
+    (KB.glossary || []).forEach(function (g) { mark(g.join(" ")); });
+    (KB.recipes || []).forEach(function (r) { mark(r.ru + " " + r.tg + " " + r.steps.ru); });
+    (KB.vocab || []).forEach(function (v) { mark(v.ru + " " + v.tg + " " + v.en); });
+    (KB.phrases || []).forEach(function (p) { mark(p.join(" ")); });
+    IDX = { pairs: pairs, passages: passages, df: df, n: docsN, extra: extra };
     return IDX;
   }
   var IDF_CACHE = {};
@@ -125,11 +132,13 @@
   var KNOWN_CACHE = {};
   function known(s) {
     if (s in KNOWN_CACHE) return KNOWN_CACHE[s];
-    var I = index(), r = I.df[s] != null;
-    if (!r) { var g = synOf(s) || [s]; for (var k in I.df) { if (g.some(function (x) { return same(x, k); })) { r = true; break; } } }
+    var I = index(), r = I.df[s] != null || !!I.extra[s];
+    if (!r) { var g = synOf(s) || [s]; for (var k in I.df) { if (g.some(function (x) { return same(x, k); })) { r = true; break; } }
+      if (!r) for (var k2 in I.extra) { if (g.some(function (x) { return same(x, k2); })) { r = true; break; } } }
     return (KNOWN_CACHE[s] = r);
   }
   function index() { return IDX || train(); }
+  var UNKNOWN_W = 1;
 
   /* ---------- Память пользователя и оценки ---------- */
   function userKB() { return storage.get("userKnowledge", []) || []; }
@@ -365,8 +374,11 @@
     var ks = keyStem(qsKnown.length ? qsKnown : qs);
     var wcov = function (own, ctx) {
       var tot = 0, hit = 0;
-      var useQ = qsKnown.length ? qsKnown : qs;          // слова, которых нет нигде в базе, не учитываем
+      var useQ = qsKnown.length ? qsKnown : qs;
       useQ.forEach(function (s) { var wt = idf(s); tot += wt; if (hasStem(own, s)) hit += wt; else if (ctx && hasStem(ctx, s)) hit += wt * 0.5; });
+      // слово вопроса, которого нет нигде в базе («какой орган КАЧАЕТ кровь»), не выбрасываем молча:
+      // оно снижает уверенность, чтобы не отвечать уверенно о другом (почки тоже «про кровь»)
+      if (qsKnown.length) qs.forEach(function (s) { if (!known(s) && s.length >= 4) tot += idf(s) * UNKNOWN_W; });
       return tot ? hit / tot : 0;
     };
     var docStems = function (d) { return Object.keys(d.head).concat(Object.keys(d.body)); };
@@ -388,7 +400,8 @@
 
     var factoid = !defQ && FACTOID.test(q.trim());
     var cands = [];
-    if (bestQ && bestQ.s >= 0.62) cands.push({ score: bestQ.s + 0.05, kind: "qa", v: bestQ.p });
+    // готовая пара «вопрос — ответ», покрывающая все смысловые слова вопроса, для вопросов-фактов надёжнее случайного фрагмента текста
+    if (bestQ && bestQ.s >= 0.62) cands.push({ score: bestQ.s + 0.05 + (factoid && wcov(bestQ.p.stems) >= 0.99 ? 0.2 : 0), kind: "qa", v: bestQ.p });
     if (factLike) cands.push({ score: 0.5 * Math.min(1, factLike.score / 5) + 0.6 * (factLike.wc || 0) + (factLike.doc.type === "fact" ? 0.05 : 0) - (defQ ? 0.25 : 0), kind: "doc", v: factLike });
     if (bestP && bestP.s >= 0.55) cands.push({ score: bestP.s - (defQ ? 0.1 : 0) + (factoid ? 0.2 : 0), kind: "passage", v: bestP.p });
     if (topicDoc) cands.push({ score: Math.min(0.9, topicDoc.score / 6) + (defQ ? 0.35 : 0) - (factoid ? 0.25 : 0), kind: "doc", v: topicDoc });
@@ -451,7 +464,8 @@
       var rt = found.find(function (f) { return f.doc.type === "topic"; }), rp = found.find(function (f) { return f.doc.type === "person"; });
       if (rt) { memo.lastTopicId = rt.doc.ref.id; memo.lastPerson = null; } else if (rp) memo.lastPerson = rp.doc.ref.name;
     }
-    var rel = found.filter(function (f) { return f !== best.v && f.score >= Math.max(best.v.score * 0.6, 2.4); }).slice(0, 3);
+    var seenRel = {}; seenRel[c.L(d.title)] = true;
+    var rel = found.filter(function (f) { var k = c.L(f.doc.title); if (f === best.v || seenRel[k] || f.score < Math.max(best.v.score * 0.6, 2.4)) return false; seenRel[k] = true; return true; }).slice(0, 3);
     if (rel.length) md3 += "\n\n### " + c.tr("Связанные материалы", "Маводи марбут") + "\n" + rel.map(function (f) {
       var T = AI.searchTypes[f.doc.type];
       return "- *" + c.L(T) + "* — " + (f.doc.type === "fact" ? (c.lang === "tg" ? f.doc.ref[2] : f.doc.ref[1]) : f.doc.type === "proverb" ? "«" + f.doc.ref[1] + "»" : "**" + c.L(f.doc.title) + "**");

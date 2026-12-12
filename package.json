@@ -1,6 +1,6 @@
 {
   "name": "somon-ai-superapp",
-  "version": "3.9.1",
+  "version": "3.9.2",
   "private": true,
   "description": "SOMON AI SUPERAPP — национальная AI-экосистема для Таджикистана (11 AI-агентов, офлайн-ИИ на своей базе знаний + Gemini).",
   "scripts": {

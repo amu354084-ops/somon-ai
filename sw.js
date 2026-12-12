@@ -1,6 +1,6 @@
 /* Service Worker: приложение открывается и работает в демо-режиме даже без интернета.
  * Запросы к Gemini API никогда не кэшируются. */
-const CACHE = "somon-v3.9.1";
+const CACHE = "somon-v3.9.2";
 const ASSETS = [
   "./", "index.html", "manifest.webmanifest",
   "assets/css/tailwind.css", "assets/css/app.css", "assets/css/theme-dark.css",
